@@ -5,7 +5,7 @@ on:
   push:
     branches: [main]
     paths:
-      - mazraati-rabbits-independent-0.8.22.zip
+      - '*.zip'
       - '.github/workflows/android-apk.yml'
 
 permissions:
@@ -18,35 +18,39 @@ jobs:
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
       - name: Set up Node.js
         uses: actions/setup-node@v4
         with:
           node-version: 22
+
       - name: Set up Java
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '21'
-      - name: Install Android SDK packages
+
+      - name: Extract project
         run: |
-          echo "ANDROID_HOME=${ANDROID_HOME:-$ANDROID_SDK_ROOT}" >> "$GITHUB_ENV"
-          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses || true
-          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "platform-tools" "platforms;android-35" "build-tools;35.0.0"
-      - name: Extract verified project archive
-        run: |
-          test -f mazraati-rabbits-independent-0.8.22.zip
-          unzip -t mazraati-rabbits-independent-0.8.22.zip
+          ZIP="$(find . -maxdepth 1 -name 'mazraati-rabbits-independent-*.zip' -printf '%T@ %p\n' | sort -nr | head -n1 | cut -d' ' -f2-)"
+          test -n "$ZIP"
+          unzip -t "$ZIP"
           mkdir project
-          unzip -q mazraati-rabbits-independent-0.8.22.zip -d project
-          PROJECT_DIR="$(find project -name package.json -type f -print -quit | xargs dirname)"
-          test -n "$PROJECT_DIR"
+          unzip -q "$ZIP" -d project
+          PACKAGE="$(find project -name package.json -type f -print -quit)"
+          test -n "$PACKAGE"
+          PROJECT_DIR="$(dirname "$PACKAGE")"
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
-      - name: Install dependencies and validate
+
+      - name: Install and check
         run: |
           cd "$PROJECT_DIR"
           npm install --no-audit --no-fund
           npm run check
-      - name: Build Android debug APK
+          npm test --if-present
+          npm run build --if-present
+
+      - name: Build APK
         run: |
           cd "$PROJECT_DIR"
           npx cap add android
@@ -54,10 +58,11 @@ jobs:
           cd android
           chmod +x gradlew
           ./gradlew assembleDebug
+
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: mazraati-rabbits-debug-apk
+          name: mazraati-rabbits-apk
           path: ${{ env.PROJECT_DIR }}/android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
