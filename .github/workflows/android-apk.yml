@@ -37,7 +37,7 @@ jobs:
           test -f mazraati-rabbits-independent-0.8.22.zip
           unzip -t mazraati-rabbits-independent-0.8.22.zip
           mkdir project
-          unzip -q mazraati-rabbits-independent-0.8.21.zip -d project
+          unzip -q mazraati-rabbits-independent-0.8.22.zip -d project
           PROJECT_DIR="$(find project -name package.json -type f -print -quit | xargs dirname)"
           test -n "$PROJECT_DIR"
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
