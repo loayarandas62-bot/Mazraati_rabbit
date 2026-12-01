@@ -87,9 +87,8 @@ jobs:
           npm run sync:web
           npm run check
           cd ../..
-          zip -qr ../mazraati-rabbits-0.8.32-dev.17-complete.zip mazraati-rabbits-0.8.32-dev.17-complete
-          cd ..
-          cp mazraati-rabbits-0.8.32-dev.17-complete.zip .
+          mv project/mazraati-rabbits-0.8.32-dev.16-complete mazraati-rabbits-0.8.32-dev.17-complete
+          zip -qr mazraati-rabbits-0.8.32-dev.17-complete.zip mazraati-rabbits-0.8.32-dev.17-complete
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add mazraati-rabbits-0.8.32-dev.17-complete.zip
