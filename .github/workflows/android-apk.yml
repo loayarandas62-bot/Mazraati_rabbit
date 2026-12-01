@@ -45,6 +45,7 @@ jobs:
       - name: Install and check
         run: |
           cd "$PROJECT_DIR"
+          rm -rf node_modules android
           npm install --no-audit --no-fund
           npm run check
           npm test --if-present
