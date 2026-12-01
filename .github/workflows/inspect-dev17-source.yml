@@ -1,0 +1,32 @@
+name: Inspect dev17 source
+on:
+  push:
+    branches: [dev17]
+    paths: ['.github/workflows/inspect-dev17-source.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract exact dev17 source
+        run: |
+          unzip -t mazraati-rabbits-0.8.32-dev.17-complete.zip
+          mkdir source
+          unzip -q mazraati-rabbits-0.8.32-dev.17-complete.zip -d source
+          find source -maxdepth 5 -type f | sort > source-files.txt
+          echo '--- SOURCE FILES ---'
+          cat source-files.txt
+          echo '--- VOICE AND DATE REFERENCES ---'
+          grep -RniE 'speech|recognition|synthesis|microphone|voice|tts|locale|month|Intl.DateTimeFormat|pregnan|birth' source --exclude-dir=node_modules --exclude='*.map' | head -n 500 > source-audit.txt || true
+          cat source-audit.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dev17-source-inspection
+          path: |
+            source/
+            source-files.txt
+            source-audit.txt
+          retention-days: 7
