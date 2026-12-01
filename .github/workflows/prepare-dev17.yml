@@ -59,7 +59,7 @@ jobs:
           # Keep the historical regression suite aligned with the new release version.
           for test_file in Path('tests').glob('*.test.cjs'):
               t=test_file.read_text()
-              t=t.replace('0.8.32-dev.16','0.8.32-dev.17').replace('v58','v59')
+              t=t.replace('0.8.32-dev.16','0.8.32-dev.17').replace('dev\\\\.16','dev\\\\.17').replace('v58','v59')
               if test_file.name=='gender-ui.test.cjs':
                   t=t.replace("||[]).length, 4)", "||[]).length, 5)")
               test_file.write_text(t)
