@@ -1,0 +1,22 @@
+name: Export dev17 source for audit
+on:
+  push:
+    branches: [dev17]
+    paths: ['.github/workflows/export-dev17-source.yml']
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: dev17
+      - name: Extract exact source archive
+        run: |
+          unzip -t mazraati-rabbits-0.8.32-dev.17-complete.zip
+          mkdir -p audit-source
+          unzip -q mazraati-rabbits-0.8.32-dev.17-complete.zip -d audit-source
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dev17-source-for-audit
+          path: audit-source/
+          retention-days: 7
