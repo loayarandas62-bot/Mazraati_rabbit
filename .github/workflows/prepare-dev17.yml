@@ -79,3 +79,5 @@ jobs:
           git add mazraati-rabbits-0.8.32-dev.17-complete.zip
           git commit -m "Prepare Mazraati Rabbits 0.8.32 dev17"
           git push origin dev17
+
+# Start the controlled dev17 preparation run
