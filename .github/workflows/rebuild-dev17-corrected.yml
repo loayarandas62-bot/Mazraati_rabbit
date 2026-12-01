@@ -1,0 +1,117 @@
+name: Rebuild corrected dev17 from dev14/dev15
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/rebuild-dev17.py'
+      - '.github/workflows/rebuild-dev17-corrected.yml'
+
+permissions:
+  contents: write
+
+concurrency:
+  group: rebuild-corrected-dev17
+  cancel-in-progress: false
+
+jobs:
+  rebuild:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Check out rebuild tools
+        uses: actions/checkout@v4
+
+      - name: Check out preserved working branch
+        uses: actions/checkout@v4
+        with:
+          ref: dev17-corrected
+          path: target
+          fetch-depth: 0
+
+      - name: Download and verify dev15 and old dev17 archives
+        shell: bash
+        run: |
+          set -euo pipefail
+          curl -fL "https://raw.githubusercontent.com/loayarandas62-bot/mazraati_rabbits_v0.8.31_private/main/mazraati-rabbits-0.8.32-dev.15-complete.zip" -o "$RUNNER_TEMP/dev15.zip"
+          curl -fL "https://raw.githubusercontent.com/loayarandas62-bot/Mazraati_rabbit/dev17/mazraati-rabbits-0.8.32-dev.17-complete.zip" -o "$RUNNER_TEMP/old-dev17.zip"
+          unzip -t "$RUNNER_TEMP/dev15.zip"
+          unzip -t "$RUNNER_TEMP/old-dev17.zip"
+          mkdir -p "$RUNNER_TEMP/dev15" "$RUNNER_TEMP/old-dev17"
+          unzip -q "$RUNNER_TEMP/dev15.zip" -d "$RUNNER_TEMP/dev15"
+          unzip -q "$RUNNER_TEMP/old-dev17.zip" -d "$RUNNER_TEMP/old-dev17"
+          D15="$(find "$RUNNER_TEMP/dev15" -mindepth 1 -maxdepth 1 -type d | head -1)"
+          D17="$(find "$RUNNER_TEMP/old-dev17" -mindepth 1 -maxdepth 1 -type d | head -1)"
+          test -n "$D15" && test -n "$D17"
+          echo "DEV15_SOURCE=$D15" >> "$GITHUB_ENV"
+          echo "OLD_DEV17_SOURCE=$D17" >> "$GITHUB_ENV"
+          echo "DEV17_PROJECT=$RUNNER_TEMP/dev17-project" >> "$GITHUB_ENV"
+
+      - name: Rebuild from the dev14-derived dev15 source
+        run: |
+          set -euo pipefail
+          python3 scripts/rebuild-dev17.py "$DEV15_SOURCE" "$OLD_DEV17_SOURCE" "$DEV17_PROJECT"
+
+      - name: Install, bundle voice, sync web assets and run all tests
+        run: |
+          set -euo pipefail
+          cd "$DEV17_PROJECT"
+          npm install --no-audit --no-fund
+          npm run build:voice
+          npm run sync:web
+          npm run check
+          node - <<'NODE'
+          const fs = require('node:fs');
+          const html = fs.readFileSync('index.html', 'utf8');
+          const ids = ['litterEditDialog','financeEditDialog','youngCount'];
+          for (const id of ids) {
+            const count = (html.match(new RegExp('id="' + id + '"', 'g')) || []).length;
+            if (count !== 1) throw new Error(id + ' must appear exactly once; found ' + count);
+          }
+          if (!html.includes('class="voice-btn"') || !html.includes('id="speakerBtn"')) throw new Error('Microphone/speaker controls missing');
+          if (!html.includes('id="kitList"')) throw new Error('Individual young-rabbit list was removed');
+          if (!html.includes('value="purchase"')) throw new Error('Rabbit purchase workflow was removed');
+          console.log('Structural checks passed: voice controls, young list, purchase form, and unique edit dialogs.');
+          NODE
+
+      - name: Refresh source checksums and package the corrected source
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$DEV17_PROJECT"
+          python3 - <<'PY'
+          from pathlib import Path
+          import hashlib
+          files = [
+            'package.json','index.html','styles.css','app.js','sw.js','voice-bridge.js',
+            'www/index.html','www/styles.css','www/app.js','www/sw.js','www/voice-bridge.js',
+            'RELEASE_NOTES_0.8.32_DEV17_AR.md'
+          ]
+          lines = []
+          for name in files:
+            p = Path(name)
+            if p.is_file():
+              lines.append(f"{hashlib.sha256(p.read_bytes()).hexdigest()}  {name}")
+          Path('SHA256SUMS.txt').write_text('\n'.join(lines) + '\n')
+          PY
+          test "$(node -p "require('./package.json').version")" = "0.8.32-dev.17"
+          rm -rf node_modules android
+          cd "$RUNNER_TEMP"
+          zip -qr "$GITHUB_WORKSPACE/target/mazraati-rabbits-0.8.32-dev.17-complete.zip" dev17-project
+
+      - name: Install corrected Android workflow and commit without touching old dev17
+        shell: bash
+        run: |
+          set -euo pipefail
+          cp "$DEV17_PROJECT/.github/workflows/android-apk.yml" target/.github/workflows/android-apk.yml
+          git -C target config user.name "github-actions[bot]"
+          git -C target config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -C target add mazraati-rabbits-0.8.32-dev.17-complete.zip .github/workflows/android-apk.yml
+          git -C target commit -m "Rebuild dev17 from dev14-derived dev15 with verified fixes"
+          git -C target push origin HEAD:dev17-corrected
+
+      - name: Dispatch the Android build for the corrected branch
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh workflow run android-apk.yml --repo loayarandas62-bot/Mazraati_rabbit --ref dev17-corrected
