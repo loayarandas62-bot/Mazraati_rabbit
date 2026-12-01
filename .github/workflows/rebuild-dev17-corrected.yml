@@ -99,6 +99,7 @@ jobs:
           test "$(node -p "require('./package.json').version")" = "0.8.32-dev.17"
           rm -rf node_modules android
           cd "$RUNNER_TEMP"
+          rm -f "$GITHUB_WORKSPACE/target/mazraati-rabbits-0.8.32-dev.17-complete.zip"
           zip -qr "$GITHUB_WORKSPACE/target/mazraati-rabbits-0.8.32-dev.17-complete.zip" dev17-project
 
       - name: Install corrected Android workflow and commit without touching old dev17
