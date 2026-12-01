@@ -31,3 +31,5 @@ jobs:
             source/
             source-files.txt
           retention-days: 7
+
+# Trigger source inspection
