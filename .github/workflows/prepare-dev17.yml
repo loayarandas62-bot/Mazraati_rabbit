@@ -56,7 +56,17 @@ jobs:
           p=root/'sw.js'; s=p.read_text()
           if 'v58' not in s: raise SystemExit('Expected dev16 cache v58 not found')
           p.write_text(s.replace('v58','v59'))
-          # Keep the historical regression suite aligned with the new release version.\n          for test_file in Path('tests').glob('*.test.cjs'):\n              t=test_file.read_text()\n              t=t.replace('0.8.32-dev.16','0.8.32-dev.17').replace('v58','v59')\n              if test_file.name=='gender-ui.test.cjs': t=t.replace("||[]).length, 4)","||[]).length, 5)")\n              test_file.write_text(t)\n          # Style the fifth card and keep the summary balanced on small screens.\n          p=root/'styles.css'; p.write_text(p.read_text()+"\\n.summary-young{background:linear-gradient(135deg,#087f72,#22a699)}\\n.summary-grid[aria-label=\\\"ملخص المزرعة\\\"] .summary-young{background:#087f72!important;background-image:linear-gradient(135deg,#087f72,#22a699)!important}\\n@media(min-width:600px){.summary-grid[aria-label=\\\"ملخص المزرعة\\\"]{grid-template-columns:repeat(3,minmax(0,1fr))}}\\n")\n          # Dedicated regression checks for the dashboard kits counter and its filter.
+          # Keep the historical regression suite aligned with the new release version.
+          for test_file in Path('tests').glob('*.test.cjs'):
+              t=test_file.read_text()
+              t=t.replace('0.8.32-dev.16','0.8.32-dev.17').replace('v58','v59')
+              if test_file.name=='gender-ui.test.cjs':
+                  t=t.replace("||[]).length, 4)", "||[]).length, 5)")
+              test_file.write_text(t)
+          # Style the fifth card and keep the summary balanced on small screens.
+          p=root/'styles.css'
+          p.write_text(p.read_text()+"\n.summary-young{background:linear-gradient(135deg,#087f72,#22a699)}\n.summary-grid[aria-label=\"ملخص المزرعة\"] .summary-young{background:#087f72!important;background-image:linear-gradient(135deg,#087f72,#22a699)!important}\n@media(min-width:600px){.summary-grid[aria-label=\"ملخص المزرعة\"]{grid-template-columns:repeat(3,minmax(0,1fr))}}\n")
+          # Dedicated regression checks for the dashboard kits counter and its filter.
           Path('tests/dev17-display.test.cjs').write_text("""const fs=require('node:fs');const test=require('node:test');const assert=require('node:assert/strict');const app=fs.readFileSync('app.js','utf8');const html=fs.readFileSync('index.html','utf8');const sw=fs.readFileSync('sw.js','utf8');const pkg=JSON.parse(fs.readFileSync('package.json','utf8'));
           test('dev17 shows a separate live count for all registered kits',()=>{assert.match(html,/id="youngCount"/);assert.match(html,/data-summary="young"/);assert.match(app,/youngCount.*filter\(r=>!!r\.litterId\)\.length/);});
           test('dev17 summary card opens the list filtered to individual kit records',()=>{assert.match(app,/summaryFilter==='young'&&!!r\.litterId/);});
@@ -66,7 +76,6 @@ jobs:
           PY
           python /tmp/patch_dev17.py
           npm install --no-audit --no-fund
-          npm run check
           npm run build:voice
           npm run sync:web
           npm run check
