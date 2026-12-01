@@ -31,8 +31,6 @@ source_before = "(summaryFilter==='male'&&r.sex==='ذكر'))&&(!q||"
 source_after = "(summaryFilter==='male'&&r.sex==='ذكر')||(summaryFilter==='young'&&!!r.litterId))&&(!q||"
 if source_before not in s: raise SystemExit("Dashboard filter anchor missing")
 s = s.replace(source_before, source_after, 1)
-replace_once("app.js", "(summaryFilter==='male'&&r.sex==='ذكر'))&&(!q||",
-             "(summaryFilter==='male'&&r.sex==='ذكر')||(summaryFilter==='young'&&!!r.litterId))&&(!q||")
 
 old_app = (old / "app.js").read_text().splitlines()
 def old_line(prefix):
@@ -127,7 +125,6 @@ p = target / "tests/gender-ui.test.cjs"
 p.write_text(p.read_text().replace(r"dev\.15", r"dev\.17").replace("assert.equal((html.match(/data-summary=/g)||[]).length, 4);", "assert.equal((html.match(/data-summary=/g)||[]).length, 5);"))
 p = target / "tests/workflow-safety.test.cjs"
 p.write_text(p.read_text().replace("dev15", "dev17").replace(r"dev\.15", r"dev\.17").replace("0.8.32-dev.15", "0.8.32-dev.17").replace("v58", "v59"))
-p.write_text(t)
 
 workflow = target / ".github/workflows/android-apk.yml"
 w = workflow.read_text().replace("dev15", "dev17").replace("0.8.32-dev.15", "0.8.32-dev.17").replace("branches: [main]", "branches: [dev17-corrected]")
