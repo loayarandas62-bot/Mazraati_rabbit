@@ -23,8 +23,14 @@ def replace_once(path, before, after):
     p.write_text(value.replace(before, after, 1))
 
 s = (target / "app.js").read_text()
-replace_once("app.js", "function render(){const active=activeRabbits();$('totalCount').textContent=active.length;",
-             "function render(){const active=activeRabbits();$('youngCount').textContent=active.filter(r=>!!r.litterId).length;$('totalCount').textContent=active.length;")
+source_before = "function render(){const active=activeRabbits();$('totalCount').textContent=active.length;"
+source_after = "function render(){const active=activeRabbits();$('youngCount').textContent=active.filter(r=>!!r.litterId).length;$('totalCount').textContent=active.length;"
+if source_before not in s: raise SystemExit("Dashboard render anchor missing")
+s = s.replace(source_before, source_after, 1)
+source_before = "(summaryFilter==='male'&&r.sex==='ذكر'))&&(!q||"
+source_after = "(summaryFilter==='male'&&r.sex==='ذكر')||(summaryFilter==='young'&&!!r.litterId))&&(!q||"
+if source_before not in s: raise SystemExit("Dashboard filter anchor missing")
+s = s.replace(source_before, source_after, 1)
 replace_once("app.js", "(summaryFilter==='male'&&r.sex==='ذكر'))&&(!q||",
              "(summaryFilter==='male'&&r.sex==='ذكر')||(summaryFilter==='young'&&!!r.litterId))&&(!q||")
 
@@ -37,7 +43,8 @@ def old_line(prefix):
 
 a = s.index("function renderArchive(){")
 b = s.index("\n", a)
-s = s[:a] + old_line("function renderArchive(){") + s[b:]
+archive_line = old_line("function renderArchive(){").replace("r.archiveDate]", "r.archiveDate,...(r.previousIds||[])]")
+s = s[:a] + archive_line + s[b:]
 
 delete_button = '<button class="small-btn" type="button" data-litter-edit="${esc(l.id)}">تعديل الولادة</button><button class="small-btn" type="button" data-litter-delete="${esc(l.id)}">حذف سجل الولادة</button>'
 if delete_button not in s:
@@ -120,10 +127,6 @@ p = target / "tests/gender-ui.test.cjs"
 p.write_text(p.read_text().replace(r"dev\.15", r"dev\.17").replace("assert.equal((html.match(/data-summary=/g)||[]).length, 4);", "assert.equal((html.match(/data-summary=/g)||[]).length, 5);"))
 p = target / "tests/workflow-safety.test.cjs"
 p.write_text(p.read_text().replace("dev15", "dev17").replace(r"dev\.15", r"dev\.17").replace("0.8.32-dev.15", "0.8.32-dev.17").replace("v58", "v59"))
-p = target / "tests/dev16-regressions.test.cjs"
-t = p.read_text().replace(
-    r"/\[r\.id,r\.name,r\.cage,r\.cageBeforeArchive,r\.archiveReason,r\.archivedAt,r\.archiveDate\]/",
-    r"/\[r\.id,r\.name,\.\.\.\(r\.previousIds\|\|\[\]\),r\.cage,r\.cageBeforeArchive,r\.archiveReason,r\.archivedAt,r\.archiveDate\]/")
 p.write_text(t)
 
 workflow = target / ".github/workflows/android-apk.yml"
