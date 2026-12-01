@@ -59,6 +59,7 @@ s = s[:a] + "\n".join([click, submit, close]) + "\n" + s[b:]
 a = s.index("$('financeList').addEventListener('click'")
 b = s.index("$('financeForm').onsubmit=e=>", a)
 click = old_line("$('financeList').addEventListener('click'")
+click = click.replace("لا يمكن حذف عملية بيع مرتبطة بأرانب مؤرشفة؛ حتى لا تتعارض الحسابات مع الأرشيف. صحّح العملية من سجلاتها أولاً.", "لا يمكن حذف حركة مرتبطة بسجل أرنب حتى لا ينفصل المال عن الأرشيف أو القطيع. صحّح السجل المرتبط أولاً.")
 click = click.replace("if(i>=0&&list[i].rabbitIds?.length)", "if(i>=0&&(list[i].rabbitIds?.length||list[i].rabbitId))")
 submit = old_line("$('financeEditForm').onsubmit=")
 submit = submit.replace("if(kind==='sale'&&Array.isArray(item.rabbitIds))",
@@ -116,7 +117,7 @@ for name in ("gender-ui.test.cjs", "voice-assistant.test.cjs"):
     p = target / "tests" / name
     p.write_text(p.read_text().replace("v58", "v59").replace("0.8.32-dev.15", "0.8.32-dev.17"))
 p = target / "tests/gender-ui.test.cjs"
-p.write_text(p.read_text().replace("assert.equal((html.match(/data-summary=/g)||[]).length, 4);", "assert.equal((html.match(/data-summary=/g)||[]).length, 5);"))
+p.write_text(p.read_text().replace(r"dev\.15", r"dev\.17").replace("assert.equal((html.match(/data-summary=/g)||[]).length, 4);", "assert.equal((html.match(/data-summary=/g)||[]).length, 5);"))
 p = target / "tests/workflow-safety.test.cjs"
 p.write_text(p.read_text().replace("dev15", "dev17").replace(r"dev\.15", r"dev\.17").replace("0.8.32-dev.15", "0.8.32-dev.17").replace("v58", "v59"))
 p = target / "tests/dev16-regressions.test.cjs"
