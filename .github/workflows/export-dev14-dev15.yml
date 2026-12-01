@@ -1,0 +1,39 @@
+name: Export dev14 and dev15 source trees for review
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/export-dev14-dev15.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download and extract preserved source archives
+        run: |
+          set -euo pipefail
+          curl -fL "https://raw.githubusercontent.com/loayarandas62-bot/mazraati_rabbits_v0.8.31_private/main/mazraati-rabbits-0.8.32-dev.14-sale-link.zip" -o dev14.zip
+          curl -fL "https://raw.githubusercontent.com/loayarandas62-bot/mazraati_rabbits_v0.8.31_private/main/mazraati-rabbits-0.8.32-dev.15-complete.zip" -o dev15.zip
+          unzip -t dev14.zip
+          unzip -t dev15.zip
+          mkdir dev14 dev15
+          unzip -q dev14.zip -d dev14
+          unzip -q dev15.zip -d dev15
+          D14="$(find dev14 -mindepth 1 -maxdepth 1 -type d | head -1)"
+          D15="$(find dev15 -mindepth 1 -maxdepth 1 -type d | head -1)"
+          test -n "$D14" && test -n "$D15"
+          cp -a "$D14" dev14-source
+          cp -a "$D15" dev15-source
+          diff -ru dev14-source dev15-source > source-diff.txt || test "$?" -eq 1
+          echo "dev14 archive SHA256: $(sha256sum dev14.zip | cut -d' ' -f1)" > source-checksums.txt
+          echo "dev15 archive SHA256: $(sha256sum dev15.zip | cut -d' ' -f1)" >> source-checksums.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dev14-dev15-full-source
+          path: |
+            dev14-source/
+            dev15-source/
+            source-diff.txt
+            source-checksums.txt
+          retention-days: 14
