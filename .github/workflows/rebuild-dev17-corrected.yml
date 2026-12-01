@@ -104,10 +104,9 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          cp "$DEV17_PROJECT/.github/workflows/android-apk.yml" target/.github/workflows/android-apk.yml
           git -C target config user.name "github-actions[bot]"
           git -C target config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git -C target add mazraati-rabbits-0.8.32-dev.17-complete.zip .github/workflows/android-apk.yml
+          git -C target add mazraati-rabbits-0.8.32-dev.17-complete.zip
           git -C target commit -m "Rebuild dev17 from dev14-derived dev15 with verified fixes"
           git -C target push origin HEAD:dev17-corrected
 
