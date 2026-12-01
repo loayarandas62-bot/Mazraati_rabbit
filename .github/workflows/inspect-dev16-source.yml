@@ -1,6 +1,9 @@
 name: Inspect dev16 source for dev17 development
 
 on:
+  push:
+    branches: [dev17]
+    paths: ['.github/workflows/inspect-dev16-source.yml']
   workflow_dispatch:
 
 permissions:
