@@ -1,0 +1,28 @@
+name: Inspect dev16 source for dev17 development
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  inspect-source:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract exact dev16 source
+        run: |
+          unzip -t mazraati-rabbits-0.8.32-dev.16-complete.zip
+          mkdir source
+          unzip -q mazraati-rabbits-0.8.32-dev.16-complete.zip -d source
+          find source -maxdepth 3 -type f | sort > source-files.txt
+          cat source-files.txt
+      - name: Upload source for inspection
+        uses: actions/upload-artifact@v4
+        with:
+          name: dev16-source-for-dev17
+          path: |
+            source/
+            source-files.txt
+          retention-days: 7
