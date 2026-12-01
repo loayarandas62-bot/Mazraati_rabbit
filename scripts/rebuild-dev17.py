@@ -41,7 +41,7 @@ def old_line(prefix):
 
 a = s.index("function renderArchive(){")
 b = s.index("\n", a)
-archive_line = old_line("function renderArchive(){").replace("r.archiveDate]", "r.archiveDate,...(r.previousIds||[])]")
+archive_line = old_line("function renderArchive(){").replace("r.archiveDate]", "r.archiveDate].concat(r.previousIds||[])")
 s = s[:a] + archive_line + s[b:]
 
 delete_button = '<button class="small-btn" type="button" data-litter-edit="${esc(l.id)}">تعديل الولادة</button><button class="small-btn" type="button" data-litter-delete="${esc(l.id)}">حذف سجل الولادة</button>'
