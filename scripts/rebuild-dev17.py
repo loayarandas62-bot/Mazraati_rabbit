@@ -118,7 +118,7 @@ for name in ("gender-ui.test.cjs", "voice-assistant.test.cjs"):
 p = target / "tests/gender-ui.test.cjs"
 p.write_text(p.read_text().replace("assert.equal((html.match(/data-summary=/g)||[]).length, 4);", "assert.equal((html.match(/data-summary=/g)||[]).length, 5);"))
 p = target / "tests/workflow-safety.test.cjs"
-p.write_text(p.read_text().replace("dev15", "dev17").replace("dev\\\\.15", "dev\\\\.17").replace("0.8.32-dev.15", "0.8.32-dev.17").replace("v58", "v59"))
+p.write_text(p.read_text().replace("dev15", "dev17").replace(r"dev\.15", r"dev\.17").replace("0.8.32-dev.15", "0.8.32-dev.17").replace("v58", "v59"))
 p = target / "tests/dev16-regressions.test.cjs"
 t = p.read_text().replace(
     r"/\[r\.id,r\.name,r\.cage,r\.cageBeforeArchive,r\.archiveReason,r\.archivedAt,r\.archiveDate\]/",
