@@ -1,0 +1,48 @@
+name: Audit dev14 and dev15 sources
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/audit-dev14-dev15.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download the preserved dev14 and dev15 archives
+        run: |
+          set -euo pipefail
+          curl -fL "https://raw.githubusercontent.com/loayarandas62-bot/mazraati_rabbits_v0.8.31_private/main/mazraati-rabbits-0.8.32-dev.14-sale-link.zip" -o dev14.zip
+          curl -fL "https://raw.githubusercontent.com/loayarandas62-bot/mazraati_rabbits_v0.8.31_private/main/mazraati-rabbits-0.8.32-dev.15-complete.zip" -o dev15.zip
+          unzip -t dev14.zip
+          unzip -t dev15.zip
+          mkdir dev14 dev15
+          unzip -q dev14.zip -d dev14
+          unzip -q dev15.zip -d dev15
+          echo "DEV14_ROOT=$(find dev14 -mindepth 1 -maxdepth 1 -type d | head -1)" >> "$GITHUB_ENV"
+          echo "DEV15_ROOT=$(find dev15 -mindepth 1 -maxdepth 1 -type d | head -1)" >> "$GITHUB_ENV"
+      - name: Compare source trees without changing either archive
+        run: |
+          set -euo pipefail
+          diff -ru "$DEV14_ROOT" "$DEV15_ROOT" > dev14-dev15.diff || test "$?" -eq 1
+          find "$DEV14_ROOT" -type f | sed "s#^$DEV14_ROOT/##" | sort > dev14-files.txt
+          find "$DEV15_ROOT" -type f | sed "s#^$DEV15_ROOT/##" | sort > dev15-files.txt
+          diff -u dev14-files.txt dev15-files.txt > file-list.diff || test "$?" -eq 1
+          {
+            echo "DEV14_SHA256=$(sha256sum dev14.zip | cut -d' ' -f1)"
+            echo "DEV15_SHA256=$(sha256sum dev15.zip | cut -d' ' -f1)"
+            echo "DEV14_FILES=$(wc -l < dev14-files.txt)"
+            echo "DEV15_FILES=$(wc -l < dev15-files.txt)"
+            echo "CHANGED_LINES=$(wc -l < dev14-dev15.diff)"
+          } | tee audit-summary.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dev14-dev15-source-audit
+          path: |
+            dev14-dev15.diff
+            file-list.diff
+            audit-summary.txt
+            dev14-files.txt
+            dev15-files.txt
+          retention-days: 14
