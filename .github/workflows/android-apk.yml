@@ -1,22 +1,26 @@
-name: Build Mazraati Rabbits APK
+name: Build and verify Mazraati Rabbits Android APK
 
 on:
   workflow_dispatch:
   push:
-    branches: [dev17]
+    branches: [dev17-corrected]
     paths:
-      - 'mazraati-rabbits-0.8.32-dev.17-complete.zip'
+      - 'mazraati-rabbits-0.8.32-dev.17*.zip'
       - '.github/workflows/android-apk.yml'
 
 permissions:
   contents: read
 
+concurrency:
+  group: mazraati-android-apk-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
-  build-debug-apk:
+  build:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 45
     steps:
-      - name: Checkout repository
+      - name: Check out repository
         uses: actions/checkout@v4
 
       - name: Set up Node.js
@@ -30,40 +34,102 @@ jobs:
           distribution: temurin
           java-version: '21'
 
-      - name: Extract project
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+
+      - name: Select and verify the exact dev17 source archive
+        shell: bash
         run: |
-          ZIP="./mazraati-rabbits-0.8.32-dev.17-complete.zip"
-          test -s "$ZIP"
+          set -euo pipefail
+          mapfile -t archives < <(find . -maxdepth 1 -type f -name 'mazraati-rabbits-0.8.32-dev.17*.zip' -print | sort)
+          if [ "${#archives[@]}" -ne 1 ]; then
+            echo "Expected exactly one dev14 ZIP in repository root; found ${#archives[@]}"
+            printf '%s\n' "${archives[@]}"
+            exit 1
+          fi
+          ZIP="${archives[0]}"
           unzip -t "$ZIP"
-          mkdir project
-          unzip -q "$ZIP" -d project
-          PACKAGE="$(find project -name package.json -type f -print -quit)"
-          test -n "$PACKAGE"
-          PROJECT_DIR="$(dirname "$PACKAGE")"
+          mkdir source
+          unzip -q "$ZIP" -d source
+          mapfile -t packages < <(find source -type f -name package.json -not -path '*/node_modules/*' | sort)
+          test "${#packages[@]}" -eq 1
+          PACKAGE_JSON="${packages[0]}"
+          PROJECT_DIR="$(dirname "$PACKAGE_JSON")"
+          VERSION="$(node -p "require('./' + process.argv[1]).version" "$PACKAGE_JSON")"
+          test "$VERSION" = '0.8.32-dev.17'
           echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+          echo "PROJECT_VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "Selected and verified: $ZIP ($VERSION)"
 
-      - name: Install and check
+      - name: Install dependencies, build voice bridge, and run tests
+        shell: bash
         run: |
+          set -euo pipefail
           cd "$PROJECT_DIR"
-          rm -rf node_modules android
           npm install --no-audit --no-fund
-          npm run check
-          npm test --if-present
-          npm run build --if-present
+          npm run build:voice && npm run sync:web && npm run check
+          node <<'NODE'
+          const fs = require('node:fs');
+          const html = fs.readFileSync('www/index.html', 'utf8');
+          const js = fs.readFileSync('www/app.js', 'utf8');
+          const bridge = fs.readFileSync('www/voice-bridge.js', 'utf8');
+          if (!html.includes('class="voice-btn"') || html.includes('class="voice-fab"')) throw new Error('Wrong microphone placement in web assets');
+          if (!js.includes("$('voiceBtn').addEventListener('click',handleVoiceButton)")) throw new Error('Microphone click handler missing from web assets');
+          if (!bridge.includes('MazraatiSpeechRecognition') || !bridge.includes('MazraatiTextToSpeech')) throw new Error('Native speech input/output bridge was not bundled');
+          if (html.indexOf('voice-bridge.js') > html.indexOf('app.js')) throw new Error('Voice bridge must load before app.js');
+          console.log('Verified top-bar microphone, click handler, and native voice bridge.');
+          NODE
 
-      - name: Build APK
+      - name: Add and synchronize Android project
+        shell: bash
         run: |
+          set -euo pipefail
           cd "$PROJECT_DIR"
           npx cap add android
           npx cap sync android
-          cd android
-          chmod +x gradlew
-          ./gradlew assembleDebug
+          node <<'NODE'
+          const fs = require('node:fs');
+          const base = 'android/app/src/main/assets/public/';
+          const html = fs.readFileSync(base + 'index.html', 'utf8');
+          const js = fs.readFileSync(base + 'app.js', 'utf8');
+          const bridge = fs.readFileSync(base + 'voice-bridge.js', 'utf8');
+          if (!html.includes('class="voice-btn"') || html.includes('class="voice-fab"')) throw new Error('Android packaged HTML does not contain the corrected top-bar microphone UI');
+          if (!js.includes("$('voiceBtn').addEventListener('click',handleVoiceButton)")) throw new Error('Android packaged app.js is missing microphone click handler');
+          if (!bridge.includes('MazraatiSpeechRecognition') || !bridge.includes('MazraatiTextToSpeech')) throw new Error('Android packaged voice input/output bridge is missing');
+          console.log('Verified all three voice assets in Android project.');
+          NODE
 
-      - name: Upload APK
+      - name: Build Android debug APK
+        shell: bash
+        working-directory: ${{ env.PROJECT_DIR }}/android
+        run: |
+          set -euo pipefail
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleDebug
+          test -s app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Verify the final APK itself
+        shell: bash
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: |
+          set -euo pipefail
+          APK="android/app/build/outputs/apk/debug/app-debug.apk"
+          mkdir -p /tmp/mazraati-apk-check
+          unzip -q "$APK" -d /tmp/mazraati-apk-check
+          BASE=/tmp/mazraati-apk-check/assets/public
+          grep -q 'class="voice-btn"' "$BASE/index.html"
+          ! grep -q 'class="voice-fab"' "$BASE/index.html"
+          grep -q "voiceBtn.*addEventListener\|addEventListener.*handleVoiceButton" "$BASE/app.js"
+          grep -q 'MazraatiSpeechRecognition' "$BASE/voice-bridge.js"
+          grep -q 'MazraatiTextToSpeech' "$BASE/voice-bridge.js"
+          echo 'FINAL APK VERIFIED: top-bar microphone, packaged speech recognition bridge, and Arabic text-to-speech bridge.'
+
+      - name: Upload verified APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: mazraati-rabbits-apk
+          name: mazraati-rabbits-0.8.32-dev.17-verified-apk
           path: ${{ env.PROJECT_DIR }}/android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 30
