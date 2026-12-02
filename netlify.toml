@@ -1,0 +1,19 @@
+# The app source lives inside a versioned ZIP archive in this repository
+# (the same archive the Android APK workflow builds from). The build extracts
+# it, installs its npm dependencies, bundles the voice bridge with esbuild,
+# syncs the web assets into www/, and publishes that folder as a static PWA.
+[build]
+  command = """
+    rm -rf .app-src dist \
+    && mkdir .app-src \
+    && unzip -q mazraati-rabbits-0.8.32-dev.16-complete.zip -d .app-src \
+    && cd .app-src/mazraati-rabbits-0.8.32-dev.16-complete \
+    && npm install --no-audit --no-fund \
+    && npm run build \
+    && npm run sync:web \
+    && cp -R www ../../dist
+  """
+  publish = "dist"
+
+[build.environment]
+  NODE_VERSION = "22"
