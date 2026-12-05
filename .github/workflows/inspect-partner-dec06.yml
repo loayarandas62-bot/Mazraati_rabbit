@@ -1,0 +1,38 @@
+name: Inspect partner source for Dec 6 cleanup
+on:
+  push:
+    branches: [fix/dec06-partner-cleanup]
+    paths: ['.github/workflows/inspect-partner-dec06.yml']
+permissions:
+  contents: read
+jobs:
+  inspect:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract current dev17 source archive
+        run: |
+          set -euo pipefail
+          unzip -t mazraati-rabbits-0.8.32-dev.17-complete.zip
+          mkdir source
+          unzip -q mazraati-rabbits-0.8.32-dev.17-complete.zip -d source
+          ROOT="$(find source -name package.json -type f -print -quit | xargs dirname)"
+          echo "SOURCE_ROOT=$ROOT" >> "$GITHUB_ENV"
+      - name: Print exact finance and birth-history controls
+        run: |
+          set -euo pipefail
+          echo '--- INDEX HTML MATCHES ---'
+          grep -nE 'finance|البند|litterList|kitList|تعديل الحالة|تعديل العدد|تعديل تاريخ الولادة' "$SOURCE_ROOT/index.html" | head -n 120 || true
+          echo '--- APP JS MATCHES ---'
+          grep -nE 'financeItem|financeEditItem|البند|data-litter|litterList|kitList|تعديل الحالة|تعديل العدد|تعديل تاريخ الولادة|financeForm|financeEditForm' "$SOURCE_ROOT/app.js" | head -n 160 || true
+          echo '--- BIRTH RENDERER ---'
+          LINE="$(grep -n 'function renderBirths' "$SOURCE_ROOT/app.js" | head -n1 | cut -d: -f1 || true)"
+          if [ -n "$LINE" ]; then START=$((LINE)); END=$((LINE+16)); sed -n "${START},${END}p" "$SOURCE_ROOT/app.js"; fi
+          echo '--- FINANCE HANDLER ---'
+          LINE="$(grep -n "financeForm.*onsubmit" "$SOURCE_ROOT/app.js" | head -n1 | cut -d: -f1 || true)"
+          if [ -n "$LINE" ]; then START=$((LINE-2)); END=$((LINE+24)); sed -n "${START},${END}p" "$SOURCE_ROOT/app.js"; fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: partner-dev17-source-inspection
+          path: source/
+          retention-days: 7
