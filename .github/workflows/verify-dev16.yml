@@ -1,0 +1,90 @@
+name: Verify Mazraati Rabbits 0.8.32-dev.16 and build Android APK
+
+on:
+  push:
+    branches:
+      - release/dev-0.8.32-dev.16
+    paths:
+      - "mazraati-rabbits-0.8.32-dev.16-complete.zip"
+      - ".github/workflows/verify-dev16.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify-and-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout isolated release branch
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Verify exact source archive and version
+        shell: bash
+        run: |
+          set -euo pipefail
+          ZIP="mazraati-rabbits-0.8.32-dev.16-complete.zip"
+          test -s "$ZIP"
+          unzip -t "$ZIP"
+          mkdir source
+          unzip -q "$ZIP" -d source
+          mapfile -t packages < <(find source -type f -name package.json -not -path '*/node_modules/*' | sort)
+          test "${#packages[@]}" -eq 1
+          PACKAGE_JSON="${packages[0]}"
+          PROJECT_DIR="$(dirname "$PACKAGE_JSON")"
+          VERSION="$(node -p "require('./' + process.argv[1]).version" "$PACKAGE_JSON")"
+          test "$VERSION" = "0.8.32-dev.16" || { echo "Expected 0.8.32-dev.16, got $VERSION"; exit 1; }
+          echo "PROJECT_DIR=$PROJECT_DIR" >> "$GITHUB_ENV"
+          echo "Verified source: $ZIP ($VERSION)"
+
+      - name: Install dependencies and synchronize web assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$PROJECT_DIR"
+          if [ -f package-lock.json ]; then npm ci --no-audit --no-fund; else npm install --no-audit --no-fund; fi
+          npm run sync:web
+          npm run check --if-present
+          npm test --if-present
+          npm run build --if-present
+
+      - name: Prepare and synchronize Android project
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$PROJECT_DIR"
+          if [ ! -d android ]; then npx cap add android; fi
+          npx cap sync android
+          test -s android/app/src/main/assets/public/index.html
+
+      - name: Build Android debug APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          cd "$PROJECT_DIR/android"
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleDebug
+          test -s app/build/outputs/apk/debug/app-debug.apk
+
+      - name: Upload APK for review
+        uses: actions/upload-artifact@v4
+        with:
+          name: mazraati-rabbits-0.8.32-dev.16-debug-apk
+          path: ${{ env.PROJECT_DIR }}/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 30
