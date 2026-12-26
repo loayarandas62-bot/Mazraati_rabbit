@@ -31,9 +31,6 @@ jobs:
           distribution: temurin
           java-version: "21"
 
-      - name: Set up Android SDK tools
-        uses: android-actions/setup-android@v3
-
       - name: Install required Android SDK packages
         shell: bash
         run: |
